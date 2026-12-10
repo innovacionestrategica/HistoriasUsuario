@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.venv/
+.env
+.env.*
+!.env.example
+!.env.demo.example
+.credenciales-demo.json
+__pycache__/
