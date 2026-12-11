@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   db,
   estados,
@@ -15,6 +15,62 @@ import {
 } from "./data";
 import { AuditList, Field, Form, opts, Pane, Pending, useResource } from "./ui";
 import { Criterion, Story, StoryForm } from "./story";
+import { Icon } from "./icons";
+
+const projectSections = [
+  ["historias", "Historias"],
+  ["catalogos", "Sistemas y épicas"],
+  ["disenos", "Diseños"],
+  ["equipo", "Equipo"],
+  ["historial", "Historial"],
+  ["proyecto", "Proyecto"],
+] as const;
+
+function ProjectNavigation({ pid, tab }: { pid: string; tab: string }) {
+  const active = ["hu", "ca", "nueva"].includes(tab) ? "historias" : tab;
+  const detailLabels: Record<string, string> = {
+    hu: "Historia de usuario",
+    ca: "Criterio de aceptación",
+    nueva: "Crear historia",
+  };
+  return (
+    <nav className="projectNav" aria-label="Secciones del proyecto">
+      <div className="sectionLinks">
+        {projectSections.map(([key, label]) => (
+          <a
+            key={key}
+            href={path(pid, key)}
+            aria-current={
+              active === key ? (tab === key ? "page" : "location") : undefined
+            }
+          >
+            <Icon name={key} />
+            {label}
+          </a>
+        ))}
+      </div>
+      <label className="field sectionPicker">
+        <span>Sección del proyecto</span>
+        <select
+          value={projectSections.some(([key]) => key === tab) ? tab : ""}
+          onChange={(event) => {
+            location.hash = path(pid, event.target.value);
+          }}
+        >
+          <option value="" disabled>
+            {detailLabels[tab] || "Seleccionar sección"}
+          </option>
+          {projectSections.map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </nav>
+  );
+}
+
 export function ProjectArea({
   pid,
   tail,
@@ -32,9 +88,19 @@ export function ProjectArea({
   const [q, search] = useState(""),
     [epic, setEpic] = useState(""),
     [priority, setPriority] = useState(""),
-    [status, setStatus] = useState("");
+    [status, setStatus] = useState(""),
+    [filtersOpen, setFiltersOpen] = useState(false);
+  const storySearch = useRef<HTMLInputElement>(null);
   const w = info.value;
-  if (!w) return <Pending error={info.error} reload={info.reload} />;
+  if (!w)
+    return (
+      <>
+        <a className="back" href="#/">
+          Volver a mis proyectos
+        </a>
+        <Pending error={info.error} reload={info.reload} />
+      </>
+    );
   const role = w.team.find((m) => m.usuario_id === uid)?.rol ?? "lector",
     po = role === "product_owner",
     tab = tail[0] || "historias",
@@ -57,18 +123,34 @@ export function ProjectArea({
           (includes(c.codigo_criterio) || includes(c.enunciado)),
       )
     : [];
-  const nav = [
-    ["historias", "Historias"],
-    ["catalogos", "Sistemas y épicas"],
-    ["disenos", "Diseños"],
-    ["equipo", "Equipo"],
-    ["historial", "Historial"],
-    ["proyecto", "Proyecto"],
-  ];
+  const story =
+    tab === "hu" ? w.stories.find((h) => h.id === Number(tail[1])) : undefined;
+  const criterion =
+    tab === "ca" ? w.criteria.find((c) => c.id === Number(tail[1])) : undefined;
+  const detail = ["nueva", "hu", "ca"].includes(tab);
+  const parentHref = criterion
+    ? path(pid, "hu/" + criterion.historia_id)
+    : detail
+      ? base
+      : "#/";
+  const parentLabel = criterion
+    ? "Volver a " + criterion.codigo_historia
+    : detail
+      ? "Volver a historias"
+      : "Volver a mis proyectos";
+  const filtered = Boolean(q || epic || priority || status);
+  const activeFilterCount = [epic, priority, status].filter(Boolean).length;
+  function clearFilters() {
+    search("");
+    setEpic("");
+    setPriority("");
+    setStatus("");
+    storySearch.current?.focus();
+  }
   return (
     <>
-      <a className="back" href="#/">
-        Mis proyectos
+      <a className="back" href={parentHref}>
+        {parentLabel}
       </a>
       <div className="projectTitle">
         <div>
@@ -77,215 +159,256 @@ export function ProjectArea({
         </div>
         <span className="role">{roles[role]}</span>
       </div>
-      <nav className="tabs" aria-label="Secciones del proyecto">
-        {nav.map(([v, l]) => (
-          <a
-            key={v}
-            aria-current={
-              tab === v ||
-              (v === "historias" && ["hu", "ca", "nueva"].includes(tab))
-                ? "page"
-                : undefined
-            }
-            href={path(pid, v)}
-          >
-            {l}
-          </a>
-        ))}
-      </nav>
-      {tab === "historias" ? (
-        <>
-          <div className="sectionHead">
-            <h2>Historias del proyecto</h2>
-            {po && (
-              <a className="button" href={path(pid, "nueva")}>
-                Crear historia
-              </a>
-            )}
-          </div>
-          <div className="filters">
-            <label className="field">
-              <span>Buscar historia o criterio</span>
-              <input
-                type="search"
-                value={q}
-                onChange={(e) => search(e.target.value)}
-                placeholder="Código o texto"
-              />
-            </label>
-            {[
-              [epic, setEpic, "Épica", opts(w.epics)],
-              [priority, setPriority, "Prioridad", Object.entries(prioridades)],
-              [status, setStatus, "Estado", Object.entries(estados)],
-            ].map((entry) => {
-              const [v, set, l, list] = entry as [
-                string,
-                (v: string) => void,
-                string,
-                [string, string][],
-              ];
-              return (
-                <label className="field" key={l}>
-                  <span>{l}</span>
-                  <select value={v} onChange={(e) => set(e.target.value)}>
-                    <option value="">Todas</option>
-                    {list.map(([v, l]) => (
-                      <option key={v} value={v}>
-                        {l}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              );
-            })}
-          </div>
-          <div className="list">
-            {matches.map((h) => (
-              <a href={path(pid, "hu/" + h.id)} key={h.id}>
-                <span className="code">{h.codigo_historia}</span>
-                <div>
-                  <strong>{h.titulo}</strong>
-                  <small>{h.epica || "Épica pendiente"}</small>
-                </div>
-                <span className="pill">{prioridades[h.prioridad]}</span>
-                <span>{estados[h.estado]}</span>
-                <span>{h.estimacion_puntos ?? "—"} pts</span>
-              </a>
-            ))}
-          </div>
-          {criteria.length > 0 && (
-            <Pane title="Criterios encontrados">
-              {criteria.map((c) => (
-                <p key={c.id}>
-                  <a href={path(pid, "ca/" + c.id)}>
-                    {c.codigo_criterio} · {c.enunciado}
+      <div className="workspace">
+        <ProjectNavigation pid={pid} tab={tab} />
+        <div className="projectContent">
+          {tab === "historias" ? (
+            <>
+              <div className="sectionHead">
+                <h2>Historias del proyecto</h2>
+                {po && (
+                  <a className="button" href={path(pid, "nueva")}>
+                    <Icon name="plus" />
+                    Crear historia
                   </a>
+                )}
+              </div>
+              <div className="filters">
+                <label className="field">
+                  <span>Buscar historia o criterio</span>
+                  <span className="searchInput">
+                    <Icon name="search" />
+                    <input
+                      type="search"
+                      ref={storySearch}
+                      value={q}
+                      onChange={(e) => search(e.target.value)}
+                      placeholder="Código o texto"
+                    />
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  className="secondary filterToggle"
+                  aria-expanded={filtersOpen}
+                  aria-controls="filtros-historias"
+                  onClick={() => setFiltersOpen(!filtersOpen)}
+                >
+                  <Icon name="filters" />
+                  Filtros{activeFilterCount > 0 && ` (${activeFilterCount})`}
+                </button>
+                <div
+                  id="filtros-historias"
+                  className="filterFields"
+                  data-open={filtersOpen}
+                >
+                  {[
+                    [epic, setEpic, "Épica", opts(w.epics)],
+                    [
+                      priority,
+                      setPriority,
+                      "Prioridad",
+                      Object.entries(prioridades),
+                    ],
+                    [status, setStatus, "Estado", Object.entries(estados)],
+                  ].map((entry) => {
+                    const [v, set, l, list] = entry as [
+                      string,
+                      (v: string) => void,
+                      string,
+                      [string, string][],
+                    ];
+                    return (
+                      <label className="field" key={l}>
+                        <span>{l}</span>
+                        <select value={v} onChange={(e) => set(e.target.value)}>
+                          <option value="">Todas</option>
+                          {list.map(([v, l]) => (
+                            <option key={v} value={v}>
+                              {l}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+              {filtered && (
+                <button
+                  type="button"
+                  className="plain clearFilters"
+                  onClick={clearFilters}
+                >
+                  Limpiar filtros
+                </button>
+              )}
+              {matches.length > 0 && (
+                <div className="list">
+                  <div className="listLabels" aria-hidden="true">
+                    <span>Código</span>
+                    <span>Historia</span>
+                    <span>Prioridad</span>
+                    <span>Estado</span>
+                    <span>Puntos</span>
+                  </div>
+                  {matches.map((h) => (
+                    <a href={path(pid, "hu/" + h.id)} key={h.id}>
+                      <span className="code">{h.codigo_historia}</span>
+                      <div>
+                        <strong>{h.titulo}</strong>
+                        <small>{h.epica || "Épica pendiente"}</small>
+                      </div>
+                      <span className="pill" data-priority={h.prioridad}>
+                        <span className="srOnly">Prioridad </span>
+                        {prioridades[h.prioridad]}
+                      </span>
+                      <span className="storyState" data-state={h.estado}>
+                        <span className="srOnly">Estado </span>
+                        {estados[h.estado]}
+                      </span>
+                      <span className="points">
+                        {h.estimacion_puntos ?? "—"} pts
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              )}
+              {criteria.length > 0 && (
+                <Pane title="Criterios encontrados">
+                  {criteria.map((c) => (
+                    <p key={c.id}>
+                      <a href={path(pid, "ca/" + c.id)}>
+                        {c.codigo_criterio} · {c.enunciado}
+                      </a>
+                    </p>
+                  ))}
+                </Pane>
+              )}
+              {!matches.length && !criteria.length && (
+                <p className="emptyState" role="status">
+                  Sin resultados. Ajusta los filtros o registra la primera
+                  historia.
                 </p>
-              ))}
+              )}
+            </>
+          ) : tab === "nueva" && po ? (
+            <Pane title="Crear historia">
+              {w.epics.length && w.actors.length ? (
+                <StoryForm
+                  w={w}
+                  onSaved={(id) => {
+                    info.reload();
+                    location.hash = path(pid, "hu/" + id);
+                  }}
+                />
+              ) : (
+                <p>
+                  Primero registra un sistema, una épica y un rol funcional en{" "}
+                  <a href={path(pid, "catalogos")}>Sistemas y épicas</a>.
+                </p>
+              )}
+            </Pane>
+          ) : story ? (
+            <Story
+              key={tail[1]}
+              w={w}
+              h={story}
+              role={role}
+              reload={info.reload}
+            />
+          ) : criterion ? (
+            <Criterion
+              key={tail[1]}
+              c={criterion}
+              po={po}
+              reload={info.reload}
+            />
+          ) : tab === "catalogos" ? (
+            <Catalogs w={w} po={po} reload={info.reload} />
+          ) : tab === "disenos" ? (
+            <Designs w={w} po={po} reload={info.reload} />
+          ) : tab === "equipo" ? (
+            <Team w={w} po={po} reload={info.reload} />
+          ) : tab === "historial" ? (
+            <History pid={pid} />
+          ) : tab === "proyecto" ? (
+            <Pane title="Ficha del proyecto">
+              <p>{w.project.descripcion}</p>
+              <p>
+                <b>Departamento</b> ·{" "}
+                {
+                  departments.find((d) => d.id === w.project.departamento_id)
+                    ?.nombre
+                }
+              </p>
+              <p>
+                <b>Costo aprobado</b> · {money(w.project.costo_aprobado_crc)}
+              </p>
+              {po && (
+                <details>
+                  <summary>Editar proyecto</summary>
+                  <Form
+                    done={() => {
+                      info.reload();
+                      refreshProjects();
+                    }}
+                    submit={async (f) => {
+                      await read(
+                        db
+                          .from("proyectos")
+                          .update({
+                            nombre: text(f, "nombre"),
+                            descripcion: text(f, "descripcion"),
+                            departamento_id: Number(f.get("dept")),
+                            costo_aprobado_crc: Number(f.get("costo")),
+                          })
+                          .eq("id", pid)
+                          .select("id")
+                          .single(),
+                      );
+                    }}
+                  >
+                    <Field
+                      name="nombre"
+                      label="Nombre"
+                      value={w.project.nombre}
+                      required
+                    />
+                    <Field
+                      name="descripcion"
+                      label="Descripción"
+                      area
+                      value={w.project.descripcion}
+                      required
+                    />
+                    <Field
+                      name="dept"
+                      label="Departamento"
+                      options={opts(departments)}
+                      value={w.project.departamento_id}
+                      required
+                    />
+                    <Field
+                      name="costo"
+                      label="Costo aprobado en colones"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={w.project.costo_aprobado_crc}
+                      required
+                    />
+                  </Form>
+                </details>
+              )}
+            </Pane>
+          ) : (
+            <Pane title="Ficha no disponible">
+              <a href={base}>Volver a las historias del proyecto</a>
             </Pane>
           )}
-          {!matches.length && !criteria.length && (
-            <p>
-              Sin resultados. Ajusta los filtros o registra la primera historia.
-            </p>
-          )}
-        </>
-      ) : tab === "nueva" && po ? (
-        <Pane title="Crear historia">
-          {w.epics.length && w.actors.length ? (
-            <StoryForm
-              w={w}
-              onSaved={(id) => {
-                info.reload();
-                location.hash = path(pid, "hu/" + id);
-              }}
-            />
-          ) : (
-            <p>
-              Primero registra un sistema, una épica y un rol funcional en{" "}
-              <a href={path(pid, "catalogos")}>Sistemas y épicas</a>.
-            </p>
-          )}
-        </Pane>
-      ) : tab === "hu" && w.stories.some((h) => h.id === Number(tail[1])) ? (
-        <Story
-          key={tail[1]}
-          w={w}
-          h={w.stories.find((h) => h.id === Number(tail[1]))!}
-          role={role}
-          reload={info.reload}
-        />
-      ) : tab === "ca" && w.criteria.some((c) => c.id === Number(tail[1])) ? (
-        <Criterion
-          key={tail[1]}
-          w={w}
-          c={w.criteria.find((c) => c.id === Number(tail[1]))!}
-          po={po}
-          reload={info.reload}
-        />
-      ) : tab === "catalogos" ? (
-        <Catalogs w={w} po={po} reload={info.reload} />
-      ) : tab === "disenos" ? (
-        <Designs w={w} po={po} reload={info.reload} />
-      ) : tab === "equipo" ? (
-        <Team w={w} po={po} reload={info.reload} />
-      ) : tab === "historial" ? (
-        <History pid={pid} />
-      ) : tab === "proyecto" ? (
-        <Pane title="Ficha del proyecto">
-          <p>{w.project.descripcion}</p>
-          <p>
-            <b>Departamento</b> ·{" "}
-            {
-              departments.find((d) => d.id === w.project.departamento_id)
-                ?.nombre
-            }
-          </p>
-          <p>
-            <b>Costo aprobado</b> · {money(w.project.costo_aprobado_crc)}
-          </p>
-          {po && (
-            <details>
-              <summary>Editar proyecto</summary>
-              <Form
-                done={() => {
-                  info.reload();
-                  refreshProjects();
-                }}
-                submit={async (f) => {
-                  await read(
-                    db
-                      .from("proyectos")
-                      .update({
-                        nombre: text(f, "nombre"),
-                        descripcion: text(f, "descripcion"),
-                        departamento_id: Number(f.get("dept")),
-                        costo_aprobado_crc: Number(f.get("costo")),
-                      })
-                      .eq("id", pid)
-                      .select("id")
-                      .single(),
-                  );
-                }}
-              >
-                <Field
-                  name="nombre"
-                  label="Nombre"
-                  value={w.project.nombre}
-                  required
-                />
-                <Field
-                  name="descripcion"
-                  label="Descripción"
-                  area
-                  value={w.project.descripcion}
-                  required
-                />
-                <Field
-                  name="dept"
-                  label="Departamento"
-                  options={opts(departments)}
-                  value={w.project.departamento_id}
-                  required
-                />
-                <Field
-                  name="costo"
-                  label="Costo aprobado en colones"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={w.project.costo_aprobado_crc}
-                  required
-                />
-              </Form>
-            </details>
-          )}
-        </Pane>
-      ) : (
-        <Pane title="Ficha no disponible">
-          <a href={base}>Volver a las historias del proyecto</a>
-        </Pane>
-      )}
+        </div>
+      </div>
     </>
   );
 }

@@ -179,21 +179,16 @@ function CriterionForm({
   );
 }
 export function Criterion({
-  w,
   c,
   po,
   reload,
 }: {
-  w: Workspace;
   c: Criterio;
   po: boolean;
   reload: () => void;
 }) {
   return (
     <>
-      <a className="back" href={path(w.project.id, "hu/" + c.historia_id)}>
-        Volver a {c.codigo_historia}
-      </a>
       <Pane title={c.codigo_criterio + " · Criterio de aceptación"}>
         <p className="lead">{c.enunciado}</p>
         <p>
@@ -240,9 +235,6 @@ export function Story({ w, h, role, reload }: Card) {
     );
   return (
     <>
-      <a className="back" href={path(pid)}>
-        Volver a historias
-      </a>
       <div className="sectionHead">
         <div>
           <p className="eyebrow">
@@ -251,7 +243,7 @@ export function Story({ w, h, role, reload }: Card) {
           <h2>{h.titulo}</h2>
         </div>
         {(po || canEstimate) && (
-          <button className="secondary" onClick={() => setEdit(!edit)}>
+          <button className="secondary" aria-expanded={edit} onClick={() => setEdit(!edit)}>
             {edit
               ? "Cerrar edición"
               : po
@@ -480,7 +472,7 @@ export function Story({ w, h, role, reload }: Card) {
           </details>
         )}
       </Pane>
-      <button className="secondary" onClick={() => setAudit(!audit)}>
+      <button className="secondary" aria-expanded={audit} onClick={() => setAudit(!audit)}>
         {audit ? "Cerrar historial" : "Ver historial de la historia"}
       </button>
       {audit && <History key={h.actualizada_en} pid={pid} hu={h.id} />}

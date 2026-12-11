@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Session } from "@supabase/supabase-js";
 import {
@@ -15,8 +15,10 @@ import {
   type Profile,
   type Project,
 } from "./data";
-import { Field, Form, opts, Pane, Pending, useResource } from "./ui";
+import { Field, Form, opts, Pending, useResource } from "./ui";
 import { ProjectArea } from "./project";
+import { Icon } from "./icons";
+import googleMark from "./assets/google-g.png";
 import {
   clearGoogleReturn,
   getGoogleAccess,
@@ -38,20 +40,24 @@ function Brand() {
 function Footer() {
   return (
     <footer>
-      <img
-        src={asset("marca/colegios.png")}
-        alt="Colegios miembros del CFIA en su orden institucional"
-      />
-      <small>
-        Colegio Federado de Ingenieros y de Arquitectos de Costa Rica
-      </small>
+      <div className="footerInner">
+        <img
+          src={asset("marca/colegios.png")}
+          alt="Colegios miembros del CFIA en su orden institucional"
+        />
+        <small>
+          Colegio Federado de Ingenieros y de Arquitectos de Costa Rica
+        </small>
+      </div>
     </footer>
   );
 }
 const googleAccessText = {
-  disabled: "El acceso con Google está pendiente de activación. Si ya tienes cuenta, ingresa con tu correo y contraseña.",
+  disabled:
+    "El acceso con Google está pendiente de activación. Si ya tienes cuenta, ingresa con tu correo y contraseña.",
   existing: "Puedes ingresar con una cuenta de Google que ya esté registrada.",
-  signup: "La primera vez que ingreses con Google se creará tu cuenta en el gestor.",
+  signup:
+    "La primera vez que ingreses con Google se creará tu cuenta en el gestor.",
 };
 
 function Login({ initialError }: { initialError: string }) {
@@ -59,13 +65,20 @@ function Login({ initialError }: { initialError: string }) {
     [localError, fail] = useState<string | null>(null),
     [show, reveal] = useState(false),
     [openingGoogle, setOpeningGoogle] = useState(false);
+  const loginHeading = useRef<HTMLHeadingElement>(null);
+  function chooseMode(email: boolean) {
+    fail("");
+    setMode(email);
+    requestAnimationFrame(() => loginHeading.current?.focus());
+  }
   const googleAccess = useResource("google-access", () =>
     getGoogleAccess(
       import.meta.env.VITE_SUPABASE_URL,
       import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
     ),
   );
-  const googleReady = googleAccess.value === "signup" || googleAccess.value === "existing";
+  const googleReady =
+    googleAccess.value === "signup" || googleAccess.value === "existing";
   const err = localError ?? initialError;
   async function google() {
     if (openingGoogle || !googleReady) return;
@@ -86,8 +99,10 @@ function Login({ initialError }: { initialError: string }) {
   return (
     <>
       <header className="publicHead">
-        <Brand />
-        <span>Gestor de historias</span>
+        <div className="headInner">
+          <Brand />
+          <span className="productName">Gestor de historias</span>
+        </div>
       </header>
       <main className="welcome">
         <div className="intro">
@@ -98,7 +113,9 @@ function Login({ initialError }: { initialError: string }) {
             consulta quién cambió la historia.
           </p>
           <div className="loginCard">
-            <h2>{mode ? "Ingresar con correo" : "Ingresar al gestor"}</h2>
+            <h2 ref={loginHeading} tabIndex={-1}>
+              {mode ? "Ingresar con correo" : "Ingresar al gestor"}
+            </h2>
             {mode ? (
               <>
                 <p>Ingresa el correo y la contraseña de tu cuenta.</p>
@@ -140,15 +157,18 @@ function Login({ initialError }: { initialError: string }) {
                     Mostrar contraseña
                   </label>
                 </Form>
-                <button className="plain" onClick={() => setMode(false)}>
+                <button className="plain" onClick={() => chooseMode(false)}>
                   Volver a las opciones de acceso
                 </button>
               </>
             ) : (
               <>
                 <p role="status">
-                  {googleAccess.value ? googleAccessText[googleAccess.value] :
-                    googleAccess.error ? "No se pudo comprobar la disponibilidad de Google." : "Comprobando el acceso con Google…"}
+                  {googleAccess.value
+                    ? googleAccessText[googleAccess.value]
+                    : googleAccess.error
+                      ? "No se pudo comprobar la disponibilidad de Google."
+                      : "Comprobando el acceso con Google…"}
                 </p>
                 <div className="access">
                   {googleReady && (
@@ -158,16 +178,18 @@ function Login({ initialError }: { initialError: string }) {
                       disabled={openingGoogle}
                       aria-busy={openingGoogle}
                     >
-                      {openingGoogle ? "Abriendo Google…" : "Continuar con Google"}
+                      <img src={googleMark} alt="" width="20" height="20" />
+                      {openingGoogle
+                        ? "Abriendo Google…"
+                        : "Continuar con Google"}
                     </button>
                   )}
                   <button
-                    onClick={() => {
-                      fail("");
-                      setMode(true);
-                    }}
+                    className={googleReady ? "secondary" : undefined}
+                    onClick={() => chooseMode(true)}
                     disabled={openingGoogle}
                   >
+                    <Icon name="mail" />
                     Ingresar con correo
                   </button>
                 </div>
@@ -187,23 +209,35 @@ function Login({ initialError }: { initialError: string }) {
         </div>
         <aside className="example">
           <div className="recordHead">
-            <span>App CFIA</span>
+            <span>
+              <Icon name="projects" />
+              App CFIA
+            </span>
             <span>Caso de ejemplo</span>
           </div>
           <div className="paper">
-            <p className="eyebrow">Identidad profesional</p>
+            <p className="eyebrow">
+              <Icon name="historias" />
+              Identidad profesional
+            </p>
             <h2>Consultar mi carné digital</h2>
             <p>
               Como <strong>persona colegiada</strong>, quiero ver mi carné para
               identificarme al solicitar un servicio.
             </p>
             <div className="rule"></div>
-            <h3>Criterio de aceptación</h3>
+            <h3>
+              <Icon name="check" />
+              Criterio de aceptación
+            </h3>
             <p>
               El carné muestra el nombre, el número de colegiado y un código QR.
             </p>
             <div className="tags">
-              <span className="pill">Prioridad alta</span>
+              <span className="pill" data-priority="alta">
+                <Icon name="tag" />
+                Prioridad alta
+              </span>
               <span className="pill">3 puntos</span>
             </div>
           </div>
@@ -236,7 +270,8 @@ function ProfileForm({
       ? given
       : p.nombre || given;
   return (
-    <Pane title="Mi perfil">
+    <section className="pane profilePane">
+      <h1>Mi perfil</h1>
       <p>
         Revisa tu nombre y apellidos y selecciona tu departamento para trabajar
         en tus proyectos.
@@ -304,16 +339,19 @@ function ProfileForm({
           registrar un departamento.
         </p>
       )}
-    </Pane>
+    </section>
   );
 }
 function SignedIn({ session }: { session: Session }) {
   const [route, setRoute] = useState(location.hash),
     [term, filter] = useState(""),
     [err, fail] = useState("");
+  const main = useRef<HTMLElement>(null);
+  const projectSearch = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const change = () => {
       setRoute(location.hash);
+      main.current?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", change);
@@ -336,28 +374,65 @@ function SignedIn({ session }: { session: Session }) {
   const inProject = parts[0] === "p" && !!parts[1];
   const complete =
     data?.p.nombre && data?.p.apellidos && data?.p.departamento_id;
+  const profilePage = parts[0] === "perfil" || Boolean(data && !complete);
+  const creatingProject = parts[0] === "nuevo";
+  const visibleProjects =
+    data?.projects.filter((p) =>
+      (p.codigo + " " + p.nombre)
+        .toLowerCase()
+        .includes(term.trim().toLowerCase()),
+    ) ?? [];
   return (
     <>
+      <a
+        className="skipLink"
+        href="#contenido"
+        onClick={(e) => {
+          e.preventDefault();
+          main.current?.focus();
+        }}
+      >
+        Saltar al contenido
+      </a>
       <header className="appHead">
-        <a href="#/" aria-label="Mis proyectos">
-          <Brand />
-        </a>
-        <nav>
-          <a href="#/">Mis proyectos</a>
-          <a href="#/perfil">Mi perfil</a>
-          <button
-            className="plain"
-            onClick={async () => {
-              const { error } = await db.auth.signOut({ scope: "local" });
-              if (error) fail(message(error));
-              else location.hash = "/";
-            }}
-          >
-            Salir
-          </button>
-        </nav>
+        <div className="headInner">
+          <a href="#/" aria-label="Mis proyectos">
+            <Brand />
+          </a>
+          <span className="productName">Gestor de historias</span>
+          <nav aria-label="Navegación principal">
+            <a
+              href="#/"
+              aria-current={
+                !profilePage
+                  ? inProject || creatingProject
+                    ? "location"
+                    : "page"
+                  : undefined
+              }
+            >
+              <Icon name="projects" />
+              Mis proyectos
+            </a>
+            <a href="#/perfil" aria-current={profilePage ? "page" : undefined}>
+              <Icon name="profile" />
+              Mi perfil
+            </a>
+            <button
+              className="signOut"
+              onClick={async () => {
+                const { error } = await db.auth.signOut({ scope: "local" });
+                if (error) fail(message(error));
+                else location.hash = "/";
+              }}
+            >
+              <Icon name="exit" />
+              Salir
+            </button>
+          </nav>
+        </div>
       </header>
-      <main className="appMain">
+      <main className="appMain" id="contenido" ref={main} tabIndex={-1}>
         {err && (
           <p role="alert" className="error">
             {err}
@@ -384,17 +459,28 @@ function SignedIn({ session }: { session: Session }) {
           />
         ) : (
           <>
+            {creatingProject && (
+              <a className="back" href="#/">
+                Volver a mis proyectos
+              </a>
+            )}
             <div className="pageTitle">
               <div>
                 <p className="eyebrow">Cartera de proyectos</p>
-                <h1>Mis proyectos</h1>
+                <h1>{creatingProject ? "Crear proyecto" : "Mis proyectos"}</h1>
               </div>
-              <a className="button" href="#/nuevo">
-                Crear proyecto
-              </a>
+              {!creatingProject && (
+                <a className="button" href="#/nuevo">
+                  <Icon name="plus" />
+                  Crear proyecto
+                </a>
+              )}
             </div>
-            {parts[0] === "nuevo" ? (
-              <Pane title="Crear proyecto">
+            {creatingProject ? (
+              <section
+                className="pane createPane"
+                aria-label="Datos del proyecto"
+              >
                 <Form
                   button="Crear proyecto"
                   submit={async (f) => {
@@ -434,39 +520,58 @@ function SignedIn({ session }: { session: Session }) {
                     step="0.01"
                   />
                 </Form>
-                <a href="#/">Volver a mis proyectos</a>
-              </Pane>
+              </section>
             ) : (
               <>
                 <label className="field search">
                   <span>Buscar proyecto</span>
-                  <input
-                    type="search"
-                    value={term}
-                    onChange={(e) => filter(e.target.value)}
-                    placeholder="Nombre o código"
-                  />
+                  <span className="searchInput">
+                    <Icon name="search" />
+                    <input
+                      type="search"
+                      ref={projectSearch}
+                      value={term}
+                      onChange={(e) => filter(e.target.value)}
+                      placeholder="Nombre o código"
+                    />
+                  </span>
                 </label>
                 <div className="cards">
-                  {data.projects
-                    .filter((p) =>
-                      (p.codigo + " " + p.nombre)
-                        .toLowerCase()
-                        .includes(term.toLowerCase()),
-                    )
-                    .map((p) => (
-                      <a className="projectCard" href={path(p.id)} key={p.id}>
-                        <span className="eyebrow">{p.codigo}</span>
-                        <h2>{p.nombre}</h2>
-                        <p>{p.descripcion}</p>
-                        <span>
-                          {money(p.costo_aprobado_crc)} · Costo aprobado
+                  {visibleProjects.map((p) => (
+                    <a className="projectCard" href={path(p.id)} key={p.id}>
+                      <span className="cardHead">
+                        <span className="folderMark">
+                          <Icon name="projects" />
                         </span>
-                      </a>
-                    ))}
+                        <span className="code">{p.codigo}</span>
+                      </span>
+                      <h2>{p.nombre}</h2>
+                      <p>{p.descripcion}</p>
+                      <span className="budget">
+                        <span>Costo aprobado</span>
+                        <strong>{money(p.costo_aprobado_crc)}</strong>
+                      </span>
+                    </a>
+                  ))}
                 </div>
+                {data.projects.length > 0 && !visibleProjects.length && (
+                  <div className="emptyState">
+                    <p role="status">
+                      Ningún proyecto coincide con tu búsqueda.
+                    </p>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        filter("");
+                        projectSearch.current?.focus();
+                      }}
+                    >
+                      Limpiar búsqueda
+                    </button>
+                  </div>
+                )}
                 {!data.projects.length && (
-                  <p>
+                  <p className="emptyState">
                     Aún no tienes proyectos. Puedes crear uno o compartir tu ID
                     de integrante con un Product Owner.
                   </p>
